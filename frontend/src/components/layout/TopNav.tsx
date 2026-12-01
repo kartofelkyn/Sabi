@@ -7,7 +7,6 @@ import type { NavItem } from "@/types/navigation/NavItem";
 import SearchBar from "@/components/common/SearchBar";
 import ExportButton from "@/components/common/ExportButton";
 import NotificationButton from "@/components/common/NotificationButton";
-import ProfileContainer from "@/components/layout/UserProfile";
 import UserProfile from "@/components/layout/UserProfile";
 
 export default function TopNav({

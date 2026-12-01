@@ -106,7 +106,8 @@ export default function DeleteCategoryModal({
         return () => {
             isActive = false;
         }
-    }, [isOpen])
+    }, [isOpen, selectedCategory]);
+    
     if (!isOpen) return null;
 
     function resetForm() {

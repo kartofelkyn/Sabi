@@ -57,7 +57,7 @@ export default function EditAccountModal({
     const [operation, setOperation] = useState<"edit" | "delete">("edit");
     const [deleteConfirmationName, setDeleteConfirmationName] = useState("");
     const [originalAccountName, setOriginalAccountName] = useState("");
-
+    
     // Fetch account
     useEffect(() => {
         if (!isOpen || accountId < 0) return;
@@ -69,10 +69,10 @@ export default function EditAccountModal({
                 setAccount(response);
             } catch (error) {
                 setError(
-                    setError instanceof Error
-                        ? setError.message
+                    error instanceof Error
+                        ? error.message
                         : "Failed to load account details."
-                )
+                );
             }
         }
 
@@ -189,8 +189,8 @@ export default function EditAccountModal({
             setError(
                 error instanceof Error
                     ? error.message
-                    : "Failed to edit account."
-            )
+                    : "Failed to load edit account."
+            );
         }
     }
 

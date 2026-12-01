@@ -76,12 +76,7 @@ export default function CategoriesPage() {
     }
   }, [])
 
-  // Filter categories
-  useEffect(() => {
-    refreshCategory();
-  }, [transactionType]);
   async function refreshCategory() {
-    console.log({ transactionType })
     const updatedCategory = await GetCategorySummary(transactionType ?? undefined);
 
     setCategoryList(updatedCategory.categories);
@@ -89,6 +84,11 @@ export default function CategoriesPage() {
     setIncomeCategoriesTotal(updatedCategory.totalIncomeCategories);
     setExpenseCategoriesTotal(updatedCategory.totalExpenseCategories);
   }
+
+  // Filter categories
+  useEffect(() => {
+    refreshCategory();
+  }, [transactionType, refreshCategory()]);
 
   async function handleCreateCategory(data: CreateCategoryDto) {
     await CreateCategory(data);
@@ -111,6 +111,7 @@ export default function CategoriesPage() {
 
     refreshCategory();
   }
+  
   return (
     <div className="main-categories-page w-full h-full min-h-0 flex flex-col overflow-hidden">
       <header className="bg-card min-h-22 w-full grid grid-cols-[1fr_1fr] gap-4 rounded-t-md border border-border">
