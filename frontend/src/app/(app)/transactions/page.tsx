@@ -746,7 +746,6 @@ export default function TransactionsPage() {
       <AddTransactionModal
         accounts={accountOptions ?? []}
         categories={categoryOptions ?? []}
-        type={transactionTypeOptions ?? []}
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onSubmitTransaction={handleCreateTransaction}
@@ -757,7 +756,6 @@ export default function TransactionsPage() {
         recordType={selectedTransaction?.recordType ?? null}
         accounts={accountOptions ?? []}
         categories={categoryOptions ?? []}
-        type={transactionTypeOptions ?? []}
         isOpen={isEditModalOpen}
         onClose={() => setIsEditModalOpen(false)}
         onSubmitTransaction={handleEditTransaction}

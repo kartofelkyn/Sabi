@@ -6,7 +6,6 @@ import { AccountType } from "@/enums/AccountType";
 import { currencies } from "@/types/accounts/Currencies";
 
 import { GetAccount } from "@/services/account.service";
-import type { AccountResponse } from "@/types/accounts/AccountResponse";
 import type { EditAccountDto } from "@/types/accounts/EditAccountDto";
 import type { Status } from "@/types/common/submitStatus";
 
@@ -41,8 +40,6 @@ export default function EditAccountModal({
     const [type, setType] = useState<AccountType | "">("");
     const [error, setError] = useState<string | null>(null);
 
-    const [account, setAccount] = useState<AccountResponse | null>(null);
-
     const selectedCurrency = currencies.find((item) => item.code === currency);
 
     const isPhysicalCash = type === AccountType.PhysicalCash;
@@ -57,7 +54,7 @@ export default function EditAccountModal({
     const [operation, setOperation] = useState<"edit" | "delete">("edit");
     const [deleteConfirmationName, setDeleteConfirmationName] = useState("");
     const [originalAccountName, setOriginalAccountName] = useState("");
-    
+
     // Fetch account
     useEffect(() => {
         if (!isOpen || accountId < 0) return;
@@ -66,7 +63,13 @@ export default function EditAccountModal({
             try {
                 const response = await GetAccount(accountId);
 
-                setAccount(response);
+                // Initialize form fields
+                setAccountName(response.name);
+                setOriginalAccountName(response.name);
+                setInitialBalance(String(response.initialBalance));
+                setCurrency(response.currency);
+                setType(response.type);
+
             } catch (error) {
                 setError(
                     error instanceof Error
@@ -74,20 +77,10 @@ export default function EditAccountModal({
                         : "Failed to load account details."
                 );
             }
-        }
+        };
 
         fetchAccount();
-    }, [isOpen, accountId])
-
-    useEffect(() => {
-        if (!account) return;
-
-        setAccountName(account.name);
-        setOriginalAccountName(account.name);
-        setInitialBalance(String(account.initialBalance));
-        setCurrency(account.currency);
-        setType(account.type);
-    }, [account])
+    }, [isOpen, accountId]);
 
     // Close on Escape
     useEffect(() => {
@@ -118,7 +111,6 @@ export default function EditAccountModal({
     }
 
     function resetForm() {
-        setAccount(null);
         setAccountName("");
         setInitialBalance("");
         setCurrency("PHP");
