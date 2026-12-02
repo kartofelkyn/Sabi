@@ -25,9 +25,12 @@ export function ThemeProvider({
 }: {
   children: ReactNode;
 }) {
-  const [theme, setTheme] = useState<Theme>("neutral");
 
-  useEffect(() => {
+  const [theme, setTheme] = useState<Theme>(() => {
+    if (typeof document === "undefined") {
+      return "neutral";
+    }
+
     const currentTheme = document.documentElement.dataset.theme;
 
     if (
@@ -35,9 +38,11 @@ export function ThemeProvider({
       currentTheme === "neutral" ||
       currentTheme === "dark"
     ) {
-      setTheme(currentTheme);
+      return currentTheme;
     }
-  }, []);
+
+    return "neutral";
+  });
 
   function changeTheme(nextTheme: Theme) {
     setTheme(nextTheme);
