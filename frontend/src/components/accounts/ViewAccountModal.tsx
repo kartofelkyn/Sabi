@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { formatCurrency } from "@/utils/formatCurrency";
 import type { CashDenominationDto } from "@/types/cashDenomination/cashDenominationResponseDto";
 import { GetAccountCashDenomination } from "@/services/cashdenomination.service";
-import { Spinner, ErrorIcon } from "../common/FormSubmitIcon";
+import { Spinner } from "../common/FormSubmitIcon";
 
 interface ViewAccountModalProps {
     selectedAccount: number | null;

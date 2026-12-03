@@ -9,7 +9,6 @@ import type { EditCreditPaymentDto } from "@/types/creditPayment/EditCreditPayme
 import type { Status } from "@/types/common/submitStatus";
 import type { AccountsDropdown, CategoriesDropdown } from "@/types/common/dropdown";
 import { AccountType } from "@/enums/AccountType";
-import { transactionTypeOptions } from "@/constants/transactions/transaction-type-options";
 import { TransactionTypeEnum } from "@/enums/transaction-type";
 
 import FormDropdown from "../common/FormDropdown";
@@ -39,7 +38,6 @@ interface EditTransactionModalProps {
     recordType: string | null;
     accounts: AccountsDropdown[];
     categories: CategoriesDropdown[];
-    type: typeof transactionTypeOptions;
     isOpen: boolean;
     onClose: () => void;
     onSubmitTransaction: (data: EditTransactionDto) => Promise<void>;
@@ -51,7 +49,6 @@ export default function EditTransactionModal({
     recordType,
     accounts,
     categories,
-    type,
     isOpen,
     onClose,
     onSubmitTransaction,
@@ -102,6 +99,10 @@ export default function EditTransactionModal({
 
     const isBusy = status === "loading" || status === "success";
 
+    const isValidRecordType =
+        recordType === "Transaction" ||
+        recordType === "CreditPayment";
+
     useEffect(() => {
         if (!isOpen) return;
 
@@ -118,7 +119,30 @@ export default function EditTransactionModal({
     }, [isOpen, onClose]);
 
     useEffect(() => {
-        if (!isOpen || transactionId == null || transactionId < 0) return;
+        if (!isOpen) return;
+
+        if (
+            recordType !== "Transaction" &&
+            recordType !== "CreditPayment"
+        ) {
+            const timeoutId = setTimeout(() => {
+                setError("Failed to fetch transactions");
+                setStatus("error");
+            }, 0);
+
+            return () => clearTimeout(timeoutId);
+        }
+    }, [isOpen, recordType]);
+
+    useEffect(() => {
+        if (
+            !isOpen ||
+            transactionId == null ||
+            transactionId < 0 ||
+            !isValidRecordType
+        ) {
+            return;
+        }
 
         let isCancelled = false;
 
@@ -201,18 +225,14 @@ export default function EditTransactionModal({
 
         if (recordType == "Transaction") {
             fetchTransaction();
-        } else if (recordType == "CreditPayment") {
-            fetchCreditPayment();
         } else {
-            setError("Failed to fetch transactions");
-            setStatus("error");
-            handleClose();
+            fetchCreditPayment();
         }
 
         return () => {
             isCancelled = true;
         };
-    }, [isOpen, transactionId, recordType]);
+    }, [isOpen, transactionId, recordType, isValidRecordType]);
 
     if (!isOpen) return null;
 
@@ -756,6 +776,7 @@ export default function EditTransactionModal({
                         </div>
                     </form>
                 )}
+
                 {status === "loading" && (
                     <div className="flex flex-col items-center justify-center gap-3 px-6 py-12">
                         <Spinner />

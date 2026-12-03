@@ -6,7 +6,6 @@ import type { CreateTransactionDto } from "@/types/transactions/CreateTransactio
 import type { CreateCreditPaymentDto } from "@/types/creditPayment/CreateCreditPaymentDto";
 import type { Status } from "@/types/common/submitStatus";
 import type { AccountsDropdown, CategoriesDropdown } from "@/types/common/dropdown";
-import { transactionTypeOptions } from "@/constants/transactions/transaction-type-options";
 
 import FormDropdown from "../common/FormDropdown";
 import { Spinner, CheckIcon, ErrorIcon } from "../common/FormSubmitIcon";
@@ -18,7 +17,6 @@ import { AccountType } from "@/enums/AccountType";
 interface AddTransactionModalProps {
     accounts: AccountsDropdown[],
     categories: CategoriesDropdown[],
-    type: typeof transactionTypeOptions,
     isOpen: boolean;
     onClose: () => void;
     onSubmitTransaction: (data: CreateTransactionDto) => Promise<void>;
@@ -45,7 +43,6 @@ const denominations = [
 export default function AddTransactionModal({
     accounts,
     categories,
-    type,
     isOpen,
     onClose,
     onSubmitTransaction,
@@ -109,15 +106,6 @@ export default function AddTransactionModal({
         return () => window.removeEventListener("keydown", onKeyDown);
     }, [isOpen, onClose]);
 
-    useEffect(() => {
-        setCashQuantities({});
-        setInitialAmount("");
-    }, [accountId]);
-
-    useEffect(() => {
-        setCategoryId(null);
-    }, [transactionType]);
-
     if (!isOpen) return null;
 
     function handleDenominationChange(denomination: number, quantity: string) {
@@ -145,6 +133,17 @@ export default function AddTransactionModal({
         if (isBusy) return;
         resetForm();
         onClose();
+    }
+
+    function handleTransactionTypeChange(type: number) {
+        setTransactionType(type);
+        setCategoryId(null);
+    }
+
+    function handleAccountChange(accountId: number | null) {
+        setAccountId(accountId);
+        setCashQuantities({});
+        setInitialAmount("");
     }
 
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -344,7 +343,7 @@ export default function AddTransactionModal({
                                             <button
                                                 key={item.id}
                                                 type="button"
-                                                onClick={() => setTransactionType(item.id)}
+                                                onClick={() => handleTransactionTypeChange(item.id)}
                                                 className={`
                                                     flex items-center justify-center gap-2
                                                     rounded-md border px-3 py-2
@@ -472,7 +471,7 @@ export default function AddTransactionModal({
                                                         label: item.name,
                                                     }))}
                                                     value={accountId}
-                                                    onChange={setAccountId}
+                                                    onChange={handleAccountChange}
                                                     className={fieldClass}
                                                 />
                                             </div>
