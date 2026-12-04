@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import StatCard from "@/components/transactions/StatCard";
 import SearchBar from "@/components/common/SearchBar";
 import Dropdown from "@/components/common/Dropdown";
@@ -11,7 +11,7 @@ import DateRangePicker from "@/components/common/DateRangePicker";
 import { transactionTypeOptions } from "@/constants/transactions/transaction-type-options";
 
 import type { DateRange } from "react-day-picker";
-import type { Transaction, TransactionHistory } from "@/types/transactions/TransactionType";
+import type { TransactionHistory } from "@/types/transactions/TransactionType";
 import type { CreateTransactionDto } from "@/types/transactions/CreateTransactionDto";
 import type { CreateCreditPaymentDto } from "@/types/creditPayment/CreateCreditPaymentDto";
 import type { EditCreditPaymentDto } from "@/types/creditPayment/EditCreditPaymentDto";
@@ -54,8 +54,11 @@ export default function TransactionsPage() {
 
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const startDate = dateRange?.from;
-  const endDate = dateRange?.to ?? (
-    dateRange?.from ? new Date() : undefined
+  const endDate = useMemo(() =>
+    dateRange?.to ?? (
+      dateRange?.from ? new Date() : undefined
+    ),
+    [dateRange?.to, dateRange?.from]
   );
 
   // Pagination
@@ -743,7 +746,6 @@ export default function TransactionsPage() {
       <AddTransactionModal
         accounts={accountOptions ?? []}
         categories={categoryOptions ?? []}
-        type={transactionTypeOptions ?? []}
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onSubmitTransaction={handleCreateTransaction}
@@ -754,7 +756,6 @@ export default function TransactionsPage() {
         recordType={selectedTransaction?.recordType ?? null}
         accounts={accountOptions ?? []}
         categories={categoryOptions ?? []}
-        type={transactionTypeOptions ?? []}
         isOpen={isEditModalOpen}
         onClose={() => setIsEditModalOpen(false)}
         onSubmitTransaction={handleEditTransaction}

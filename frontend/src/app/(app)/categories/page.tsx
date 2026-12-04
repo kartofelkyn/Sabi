@@ -20,7 +20,7 @@ import type { EditCategoryDto } from "@/types/category/EditCategoryDto";
 export default function CategoriesPage() {
   // Data
   const [categoriesList, setCategoryList] = useState<CategoryBreakdown[]>([]);
-  const [isCategoriesLoading, setIsCategoriesLoading] = useState(false);
+  const [isCategoriesLoading, setIsCategoriesLoading] = useState(true);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const [categoriesTotal, setCategoriesTotal] = useState<number>(0);
@@ -43,25 +43,24 @@ export default function CategoriesPage() {
 
     async function loadCategories() {
       try {
-        setIsCategoriesLoading(true);
-        setCategoriesError(null);
+        const data = await GetCategorySummary(
+          transactionType ?? undefined
+        );
 
-        const data = await GetCategorySummary();
+        if (!isActive) return;
 
-        if (isActive) {
-          setCategoryList(data.categories);
-          setCategoriesTotal(data.totalCategories);
-          setIncomeCategoriesTotal(data.totalIncomeCategories);
-          setExpenseCategoriesTotal(data.totalExpenseCategories);
-        }
-      } catch (categoriesError) {
-        if (isActive) {
-          setCategoriesError(
-            categoriesError instanceof Error
-              ? categoriesError.message
-              : "Failed to load categories."
-          )
-        }
+        setCategoryList(data.categories);
+        setCategoriesTotal(data.totalCategories);
+        setIncomeCategoriesTotal(data.totalIncomeCategories);
+        setExpenseCategoriesTotal(data.totalExpenseCategories);
+      } catch (error) {
+        if (!isActive) return;
+
+        setCategoriesError(
+          error instanceof Error
+            ? error.message
+            : "Failed to load categories."
+        );
       } finally {
         if (isActive) {
           setIsCategoriesLoading(false);
@@ -73,27 +72,21 @@ export default function CategoriesPage() {
 
     return () => {
       isActive = false;
-    }
-  }, [])
-
-  // Filter categories
-  useEffect(() => {
-    refreshCategory();
+    };
   }, [transactionType]);
-  async function refreshCategory() {
-    console.log({ transactionType })
-    const updatedCategory = await GetCategorySummary(transactionType ?? undefined);
 
-    setCategoryList(updatedCategory.categories);
-    setCategoriesTotal(updatedCategory.totalCategories);
-    setIncomeCategoriesTotal(updatedCategory.totalIncomeCategories);
-    setExpenseCategoriesTotal(updatedCategory.totalExpenseCategories);
+  function handleTransactionTypeChange(newType: number | null) {
+    if (newType === transactionType) return;
+
+    setIsCategoriesLoading(true);
+    setCategoriesError(null);
+    setTransactionType(newType);
   }
 
   async function handleCreateCategory(data: CreateCategoryDto) {
     await CreateCategory(data);
 
-    refreshCategory();
+    refreshCategoryAsync();
   }
 
   async function handleEditCategory(data: EditCategoryDto) {
@@ -101,7 +94,7 @@ export default function CategoriesPage() {
 
     await UpdateCategory(selectedCategory, data);
 
-    refreshCategory();
+    refreshCategoryAsync();
   }
 
   async function handleRemoveCategory() {
@@ -109,8 +102,20 @@ export default function CategoriesPage() {
 
     await DeleteCategory(selectedCategory);
 
-    refreshCategory();
+    refreshCategoryAsync();
   }
+
+  async function refreshCategoryAsync() {
+    const updatedCategory = await GetCategorySummary(
+      transactionType ?? undefined
+    );
+
+    setCategoryList(updatedCategory.categories);
+    setCategoriesTotal(updatedCategory.totalCategories);
+    setIncomeCategoriesTotal(updatedCategory.totalIncomeCategories);
+    setExpenseCategoriesTotal(updatedCategory.totalExpenseCategories);
+  }
+
   return (
     <div className="main-categories-page w-full h-full min-h-0 flex flex-col overflow-hidden">
       <header className="bg-card min-h-22 w-full grid grid-cols-[1fr_1fr] gap-4 rounded-t-md border border-border">
@@ -186,7 +191,7 @@ export default function CategoriesPage() {
               id="transaction-type"
               name="transactionType"
               value={transactionType}
-              onChange={setTransactionType}
+              onChange={handleTransactionTypeChange}
               placeholder="All Types"
               options={transactionTypeOptions}
             />

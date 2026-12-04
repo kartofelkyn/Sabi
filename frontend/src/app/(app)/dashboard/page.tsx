@@ -13,8 +13,6 @@ import ExpenseBreakdownChart from "@/components/dashboard/ExpenseBreakdownChart"
 export default function DashboardHome() {
   const Name = "Warren"; // Change later after login feature
 
-  const [greeting, setGreeting] = useState("Good Day");
-
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("en-PH", {
       style: "currency",
@@ -23,19 +21,14 @@ export default function DashboardHome() {
       maximumFractionDigits: 2,
     }).format(amount);
   };
+  const hour = new Date().getHours();
 
-  useEffect(() => {
-    const hour = new Date().getHours();
-
-    const message =
-      hour < 12
-        ? "Good Morning"
-        : hour < 17
-          ? "Good Afternoon"
-          : "Good Evening";
-
-    setGreeting(message);
-  }, []);
+  const message =
+    hour < 12
+      ? "Good Morning"
+      : hour < 17
+        ? "Good Afternoon"
+        : "Good Evening";
 
   const [dashboard, setDashboard] = useState<FinanceDashboard | null>(null);
 
@@ -116,10 +109,10 @@ export default function DashboardHome() {
       <section className="header w-full min-h-16 flex flex-wrap gap-3 justify-between px-6 py-4 items-center bg-card/90 rounded-md border border-border">
         <div className="greetings">
           <h1 className="font-bold text-xl text-foreground text-shadow-[1px_1px_1px_var(--primary)]">
-            {greeting}, {Name}!
+            {message}, {Name}!
           </h1>
           <p className="font-normal text-[0.7em] text-muted-foreground">
-            Here's your financial overview.
+            Here&apos;s your financial overview.
           </p>
         </div>
 
