@@ -121,11 +121,27 @@ public class TransferTransactionController : ControllerBase
             )
             .SumAsync(cp => cp.Amount);
 
+        var sourceTotalTransfers = await _context.TransferTransactions
+            .Where(tt => 
+                !tt.IsDeleted &&
+                tt.SourceAccountId == sourceAccount.Id
+            )
+            .SumAsync(tt => tt.Amount);
+        
+        var sourceTotalTransfersReceived = await _context.TransferTransactions
+            .Where(tt => 
+                !tt.IsDeleted &&
+                tt.DestinationAccountId == sourceAccount.Id
+            )
+            .SumAsync(tt => tt.Amount);
+
         var currentBalance =
             sourceAccount.InitialBalance
             + sourceTotalIncome
             - sourceTotalExpense
-            - sourceTotalCreditPayments;
+            - sourceTotalCreditPayments
+            + sourceTotalTransfersReceived
+            - sourceTotalTransfers;
             
         if (request.Amount > currentBalance)
         {
@@ -206,6 +222,71 @@ public class TransferTransactionController : ControllerBase
             return BadRequest("Destination account cannot be a credit account.");
         }
 
+        // Calculate the previous source account balance before the update
+        var previousSourceAccount = await _context.Accounts
+            .FirstOrDefaultAsync(a => 
+                a.Id == transferTransaction.SourceAccountId && 
+                !a.IsDeleted
+            );
+        
+        var previousSourceTransaction = _context.Transactions
+            .Where(t => 
+                !t.IsDeleted &&
+                t.AccountId == previousSourceAccount!.Id
+            );
+        
+        var previousSourceTotalIncome = await previousSourceTransaction
+            .Where(t => 
+                t.Type == TransactionType.Income &&
+                !t.IsDeleted
+            )
+            .SumAsync(t => t.Amount);
+        
+        var previousSourceTotalExpense = await previousSourceTransaction
+            .Where(t => 
+                t.Type == TransactionType.Expense &&
+                !t.IsDeleted
+            )
+            .SumAsync(t => t.Amount);
+        
+        var previousSourceTotalCreditPayments = await _context.CreditPayments
+            .Where(cp => 
+                !cp.IsDeleted &&
+                cp.SourceAccountId == previousSourceAccount!.Id
+            )
+            .SumAsync(cp => cp.Amount);
+        
+        var previousSourceTotalTransfers = await _context.TransferTransactions
+            .Where(tt => 
+                !tt.IsDeleted &&
+                tt.SourceAccountId == previousSourceAccount!.Id &&
+                tt.Id != transferTransaction.Id // Exclude the current transaction being updated
+            )
+            .SumAsync(tt => tt.Amount);
+        
+        var previousSourceTotalTransfersReceived = await _context.TransferTransactions
+            .Where(tt => 
+                !tt.IsDeleted &&
+                tt.DestinationAccountId == previousSourceAccount!.Id &&
+                tt.Id != transferTransaction.Id // Exclude the current transaction being updated
+            )
+            .SumAsync(tt => tt.Amount);
+        
+        var previousBalance =
+            previousSourceAccount!.InitialBalance
+            + previousSourceTotalIncome
+            - previousSourceTotalExpense
+            - previousSourceTotalCreditPayments
+            + previousSourceTotalTransfersReceived
+            - previousSourceTotalTransfers;
+        
+        if (request.Amount > previousBalance)
+        {
+            return BadRequest(
+                "Insufficient funds in source account."
+            );
+        }
+
         // Calculate the source account balance
         var sourceTransaction = _context.Transactions
             .Where(t => 
@@ -235,19 +316,46 @@ public class TransferTransactionController : ControllerBase
                 cp.SourceAccountId == sourceAccount.Id
             )
             .SumAsync(cp => cp.Amount);
+        
+        var sourceTotalTransfers = await _context.TransferTransactions
+            .Where(tt => 
+                !tt.IsDeleted &&
+                tt.SourceAccountId == sourceAccount.Id &&
+                tt.Id != transferTransaction.Id // Exclude the current transaction being updated
+            )
+            .SumAsync(tt => tt.Amount);
+
+        var sourceTotalTransfersReceived = await _context.TransferTransactions
+            .Where(tt => 
+                !tt.IsDeleted &&
+                tt.DestinationAccountId == sourceAccount.Id &&
+                tt.Id != transferTransaction.Id // Exclude the current transaction being updated
+            )
+            .SumAsync(tt => tt.Amount);
 
         var currentBalance =
             sourceAccount.InitialBalance
             + sourceTotalIncome
             - sourceTotalExpense
-            - sourceTotalCreditPayments;
-            
+            - sourceTotalCreditPayments
+            + sourceTotalTransfersReceived
+            - sourceTotalTransfers;
+
         if (request.Amount > currentBalance)
         {
             return BadRequest(
                 "Insufficient funds in source account."
             );
         }
+
+        transferTransaction.SourceAccountId = request.SourceAccountId;
+        transferTransaction.DestinationAccountId = request.DestinationAccountId;
+        transferTransaction.Amount = request.Amount;
+        transferTransaction.Description = request.Description?.Trim() ?? "";
+        transferTransaction.PaymentDate = request.PaymentDate;
+
+        await _context.SaveChangesAsync();
+        
         return Ok(ToResponseDto(transferTransaction));
     }
 
@@ -255,7 +363,83 @@ public class TransferTransactionController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> DeleteTransferTransaction(int id)
     {
-    
+        var transferTransaction = await _context.TransferTransactions
+            .FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted);
+
+        if (transferTransaction == null)
+        {
+            return NotFound("Transaction not found.");
+        }
+
+        // Calculate the source account balance before the update
+        var deletedSourceAccount = await _context.Accounts
+            .FirstOrDefaultAsync(a => 
+                a.Id == transferTransaction.SourceAccountId && 
+                !a.IsDeleted
+            );
+        
+        var deletedSourceTransaction = _context.Transactions
+            .Where(t => 
+                !t.IsDeleted &&
+                t.AccountId == deletedSourceAccount!.Id
+            );
+        
+        var deletedSourceTotalIncome = await deletedSourceTransaction
+            .Where(t => 
+                t.Type == TransactionType.Income &&
+                !t.IsDeleted
+            )
+            .SumAsync(t => t.Amount);
+        
+        var deletedSourceTotalExpense = await deletedSourceTransaction
+            .Where(t => 
+                t.Type == TransactionType.Expense &&
+                !t.IsDeleted
+            )
+            .SumAsync(t => t.Amount);
+        
+        var deletedSourceTotalCreditPayments = await _context.CreditPayments
+            .Where(cp => 
+                !cp.IsDeleted &&
+                cp.SourceAccountId == deletedSourceAccount!.Id
+            )
+            .SumAsync(cp => cp.Amount);
+        
+        var deletedSourceTotalTransfers = await _context.TransferTransactions
+            .Where(tt => 
+                !tt.IsDeleted &&
+                tt.SourceAccountId == deletedSourceAccount!.Id &&
+                tt.Id != transferTransaction.Id // Exclude the current transaction being updated
+            )
+            .SumAsync(tt => tt.Amount);
+        
+        var deletedSourceTotalTransfersReceived = await _context.TransferTransactions
+            .Where(tt => 
+                !tt.IsDeleted &&
+                tt.DestinationAccountId == deletedSourceAccount!.Id &&
+                tt.Id != transferTransaction.Id // Exclude the current transaction being updated
+            )
+            .SumAsync(tt => tt.Amount);
+        
+        var deletedSourceBalance =
+            deletedSourceAccount!.InitialBalance
+            + deletedSourceTotalIncome
+            - deletedSourceTotalExpense
+            - deletedSourceTotalCreditPayments
+            + deletedSourceTotalTransfersReceived
+            - deletedSourceTotalTransfers;
+        
+        if (transferTransaction.Amount > deletedSourceBalance)
+        {
+            return BadRequest(
+                "Insufficient funds in source account."
+            );
+        }
+
+        transferTransaction.IsDeleted = true;
+        transferTransaction.DeletedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
 
         return NoContent();
     }
