@@ -32,4 +32,12 @@ public class TransactionHistoryResponseDto
     public int? CreditAccountId { get; set; }
     public string? CreditAccountName { get; set; }
     public bool IsCreditAccountDeleted { get; set; }
+
+    // Transfer transaction
+    public int? TransferSourceAccountId { get; set; }
+    public string? TransferSourceAccountName { get; set; }
+    public bool IsTransferSourceAccountDeleted { get; set; }
+    public int? TransferDestinationAccountId { get; set; }
+    public string? TransferDestinationAccountName { get; set; }
+    public bool IsTransferDestinationAccountDeleted { get; set; }
 }
