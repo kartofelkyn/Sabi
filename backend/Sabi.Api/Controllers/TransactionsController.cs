@@ -129,7 +129,6 @@ public class TransactionsController : ControllerBase
             {
                 transactionsQuery = transactionsQuery.Where(t => false);
                 creditPaymentsQuery = creditPaymentsQuery.Where(cp => false);
-                transferTransactionsQuery = transferTransactionsQuery.Where(tt => false);
             }
             else
             {

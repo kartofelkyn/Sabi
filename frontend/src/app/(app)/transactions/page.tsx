@@ -14,12 +14,15 @@ import type { DateRange } from "react-day-picker";
 import type { TransactionHistory } from "@/types/transactions/TransactionType";
 import type { CreateTransactionDto } from "@/types/transactions/CreateTransactionDto";
 import type { CreateCreditPaymentDto } from "@/types/creditPayment/CreateCreditPaymentDto";
+import type { CreateTransferTransactionDto } from "@/types/transfer/CreateTransferTransactionDto";
 import type { EditCreditPaymentDto } from "@/types/creditPayment/EditCreditPaymentDto";
+import type { EditTransferTransactionDto } from "@/types/transfer/EditTransferTransactionDto";
 import type { AccountsDropdown, CategoriesDropdown } from "@/types/common/dropdown";
 import type { SelectedTransactionDto } from "@/types/transactions/SelectedTransactionDto";
 
 import { getTransactions, createTransaction, updateTransaction, deleteTransaction } from "@/services/transaction.service";
 import { createCreditPayment, updateCreditPayment, deleteCreditPayment } from "@/services/creditPayment.service";
+import { createTransferTransaction, updateTransferTransaction, deleteTransferTransaction } from "@/services/transferTransaction";
 import { getFinanceSummary } from "@/services/finance.service";
 import { getAccountsDropdown, getCategoriesDropdown } from "@/services/common/dropdown.service";
 import { Edit, Trash, Plus, ChevronRight, ChevronLeft } from "lucide-react";
@@ -316,6 +319,12 @@ export default function TransactionsPage() {
     updateTransactionList();
   }
 
+  async function handleCreateTransferTransaction(data: CreateTransferTransactionDto) {
+    await createTransferTransaction(data);
+
+    updateTransactionList();
+  }
+
   async function handleEditTransaction(data: EditTransactionDto) {
     if (selectedTransaction === null) return;
     if (selectedTransaction.id === null || selectedTransaction.id < 0) return;
@@ -335,6 +344,15 @@ export default function TransactionsPage() {
     updateTransactionList();
   }
 
+  async function handleEditTransferTransaction(data: EditTransferTransactionDto) {
+    if (selectedTransaction === null) return;
+
+    if (selectedTransaction.id === null || selectedTransaction.id < 0) return;
+    await updateTransferTransaction(selectedTransaction.id, data);
+
+    updateTransactionList();
+  }
+  
   async function removeTransaction() {
     if (selectedTransaction === null) return;
     if (selectedTransaction.id === null || selectedTransaction.id < 0) return;
@@ -343,6 +361,8 @@ export default function TransactionsPage() {
       await deleteTransaction(selectedTransaction.id);
     } else if (selectedTransaction.recordType == "CreditPayment") {
       await deleteCreditPayment(selectedTransaction.id);
+    } else if (selectedTransaction.recordType == "TransferTransaction") {
+      await deleteTransferTransaction(selectedTransaction.id);
     } else {
       return;
     }
@@ -611,12 +631,12 @@ export default function TransactionsPage() {
                           <>
                             <div className="flex items-center gap-2 min-w-0">
                               <span
-                                className={`truncate ${transaction.isSourceAccountDeleted
+                                className={`truncate ${transaction.isSourceAccountDeleted || transaction.isTransferSourceAccountDeleted
                                   ? "line-through text-muted-foreground"
                                   : "font-base"
                                   }`}
                               >
-                                {transaction.sourceAccountName ?? "Unknown Account"}
+                                {transaction.sourceAccountName ?? transaction.transferSourceAccountName ?? "Unknown Account"}
                               </span>
 
                               <ChevronRight
@@ -625,12 +645,12 @@ export default function TransactionsPage() {
                               />
 
                               <span
-                                className={`truncate ${transaction.isCreditAccountDeleted
+                                className={`truncate ${transaction.isCreditAccountDeleted || transaction.isTransferDestinationAccountDeleted
                                   ? "line-through text-muted-foreground"
                                   : "font-base"
                                   }`}
                               >
-                                {transaction.creditAccountName ?? "Unknown Credit Account"}
+                                {transaction.creditAccountName ?? transaction.transferDestinationAccountName ?? "Unknown Credit Account"}
                               </span>
                             </div>
                           </>
@@ -638,7 +658,11 @@ export default function TransactionsPage() {
 
                       </td>
                       <td className="px-4 py-3 text-sm truncate">
-                        {transaction.recordType == "Transaction" ? transaction.categoryName : "Credit Payment"}
+                        {transaction.recordType === "Transaction" 
+                          ? transaction.categoryName 
+                          : transaction.recordType === "CreditPayment" 
+                            ? "Credit Payment" 
+                            : "Transfer Transaction"}
                       </td>
                       <td className="px-4 py-3 text-sm truncate">
                         {transaction.description || "-"}
@@ -750,6 +774,7 @@ export default function TransactionsPage() {
         onClose={() => setIsAddModalOpen(false)}
         onSubmitTransaction={handleCreateTransaction}
         onSubmitCreditPayment={handleCreateCreditPayment}
+        onSubmitTransferTransaction={handleCreateTransferTransaction}
       />
       <EditTransactionModal
         transactionId={selectedTransaction?.id ?? null}

@@ -4,13 +4,14 @@ import { useEffect, useState } from "react";
 
 import type { CreateTransactionDto } from "@/types/transactions/CreateTransactionDto";
 import type { CreateCreditPaymentDto } from "@/types/creditPayment/CreateCreditPaymentDto";
+import type { CreateTransferTransactionDto } from "@/types/transfer/CreateTransferTransactionDto";
 import type { Status } from "@/types/common/submitStatus";
 import type { AccountsDropdown, CategoriesDropdown } from "@/types/common/dropdown";
 
 import FormDropdown from "../common/FormDropdown";
 import { Spinner, CheckIcon, ErrorIcon } from "../common/FormSubmitIcon";
 import { sleep } from "@/utils/sleep";
-import { X, TrendingUp, TrendingDown, CreditCard } from "lucide-react";
+import { X, TrendingUp, TrendingDown, CreditCard, FastForward } from "lucide-react";
 import { TransactionTypeEnum } from "@/enums/transaction-type";
 import { AccountType } from "@/enums/AccountType";
 
@@ -21,6 +22,7 @@ interface AddTransactionModalProps {
     onClose: () => void;
     onSubmitTransaction: (data: CreateTransactionDto) => Promise<void>;
     onSubmitCreditPayment: (data: CreateCreditPaymentDto) => Promise<void>;
+    onSubmitTransferTransaction: (data: CreateTransferTransactionDto) => Promise<void>;
 }
 
 const fieldClass =
@@ -46,7 +48,8 @@ export default function AddTransactionModal({
     isOpen,
     onClose,
     onSubmitTransaction,
-    onSubmitCreditPayment
+    onSubmitCreditPayment,
+    onSubmitTransferTransaction
 }: AddTransactionModalProps) {
     // Form input
     const [accountId, setAccountId] = useState<number | null>(null);
@@ -66,6 +69,10 @@ export default function AddTransactionModal({
     const nonCreditAccounts = accounts.filter(
         (account) => account.type !== AccountType.CreditAccount
     );
+    const validTransferAccount = accounts.filter(
+        (account) => account.type !== AccountType.CreditAccount &&
+            account.type !== AccountType.PhysicalCash
+    );
 
     const categoriesList = categories.filter(
         (category) => category.type == transactionType
@@ -77,6 +84,7 @@ export default function AddTransactionModal({
 
     const isPhysicalCash = selectedAccount?.type === AccountType.PhysicalCash;
     const isCreditPayment = transactionType == TransactionTypeEnum.Credit;
+    const isTransfer = transactionType == TransactionTypeEnum.Transfer;
 
     const cashTotal = denominations.reduce((total, denomination) => {
         const quantity = Number(cashQuantities[String(denomination)] || 0);
@@ -148,7 +156,111 @@ export default function AddTransactionModal({
 
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
-        if (!isCreditPayment) {
+        if (isCreditPayment) {
+            if (accountIdFrom === null) {
+                return setError("Source account is required.");
+            }
+            if (accountIdTo === null) {
+                return setError("Destination account is required.");
+            }
+            if (!transactionDate) {
+                return setError("Transaction Date is required.");
+            }
+
+            const amount = Number(initialAmount);
+
+            if (
+                !Number.isFinite(amount) ||
+                amount <= 0
+            ) {
+                return setError("Enter an amount greater than zero.");
+            }
+
+            const creditPaymentData: CreateCreditPaymentDto = {
+                sourceAccountId: accountIdFrom,
+                creditAccountId: accountIdTo,
+                amount: amount,
+                description: description,
+                paymentDate: transactionDate
+            }
+            try {
+                setError(null);
+                setStatus("loading");
+
+                const [result] = await Promise.allSettled([
+                    onSubmitCreditPayment(creditPaymentData),
+                    sleep(1000)
+                ])
+
+                if (result.status === "rejected") throw result.reason;
+
+                setStatus("success");
+                await sleep(1000);
+
+                resetForm();
+                handleClose();
+            } catch (error) {
+                setError(
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to create transaction."
+                );
+
+                setStatus("error");
+            }
+        } else if (isTransfer) {
+            if (accountIdFrom === null) {
+                return setError("Source account is required.");
+            }
+            if (accountIdTo === null) {
+                return setError("Destination account is required.");
+            }
+            if (!transactionDate) {
+                return setError("Transaction Date is required.");
+            }
+
+            const amount = Number(initialAmount);
+
+            if (
+                !Number.isFinite(amount) ||
+                amount <= 0
+            ) {
+                return setError("Enter an amount greater than zero.");
+            }
+
+            const transferTransactionData: CreateTransferTransactionDto = {
+                sourceAccountId: accountIdFrom,
+                destinationAccountId: accountIdTo,
+                amount: amount,
+                description: description,
+                paymentDate: transactionDate
+            }
+            try {
+                setError(null);
+                setStatus("loading");
+
+                const [result] = await Promise.allSettled([
+                    onSubmitTransferTransaction(transferTransactionData),
+                    sleep(1000)
+                ])
+
+                if (result.status === "rejected") throw result.reason;
+
+                setStatus("success");
+                await sleep(1000);
+
+                resetForm();
+                handleClose();
+            } catch (error) {
+                setError(
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to create transaction."
+                );
+
+                setStatus("error");
+            }
+        } else {
             if (accountId === null) {
                 return setError("Account is required.");
             }
@@ -246,61 +358,9 @@ export default function AddTransactionModal({
                 setStatus("error");
             }
         }
-        else {
-            if (accountIdFrom === null) {
-                return setError("Source account is required.");
-            }
-            if (accountIdTo === null) {
-                return setError("Destination account is required.");
-            }
-            if (!transactionDate) {
-                return setError("Transaction Date is required.");
-            }
-
-            const amount = Number(initialAmount);
-
-            if (
-                !Number.isFinite(amount) ||
-                amount <= 0
-            ) {
-                return setError("Enter an amount greater than zero.");
-            }
-
-            const creditPaymentData: CreateCreditPaymentDto = {
-                sourceAccountId: accountIdFrom,
-                creditAccountId: accountIdTo,
-                amount: amount,
-                description: description,
-                paymentDate: transactionDate
-            }
-            try {
-                setError(null);
-                setStatus("loading");
-
-                const [result] = await Promise.allSettled([
-                    onSubmitCreditPayment(creditPaymentData),
-                    sleep(1000)
-                ])
-
-                if (result.status === "rejected") throw result.reason;
-
-                setStatus("success");
-                await sleep(1000);
-
-                resetForm();
-                handleClose();
-            } catch (error) {
-                setError(
-                    error instanceof Error
-                        ? error.message
-                        : "Failed to create transaction."
-                );
-
-                setStatus("error");
-            }
-        }
 
     }
+
     return (
         <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
@@ -330,11 +390,12 @@ export default function AddTransactionModal({
                                 </button>
                             </div>
                             <div className="py-2">
-                                <div className="grid grid-cols-3 gap-2">
+                                <div className="grid grid-cols-4 gap-2">
                                     {[
                                         { id: 1, name: "Income", icon: TrendingUp },
                                         { id: 2, name: "Expense", icon: TrendingDown },
                                         { id: 3, name: "Credit", icon: CreditCard },
+                                        { id: 4, name: "Transfer", icon: FastForward }
                                     ].map((item) => {
                                         const Icon = item.icon;
                                         const isSelected = transactionType === item.id;
@@ -363,11 +424,11 @@ export default function AddTransactionModal({
                             </div>
                         </div>
                         <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-                            {isCreditPayment ? (
+                            {isCreditPayment || isTransfer ? (
                                 <div className="flex flex-col gap-2">
                                     <div className="space-y-4">
                                         <h3 className="text-sm font-semibold">
-                                            Credit Payment Details
+                                            {isCreditPayment ? "Credit Payment" : "Transfer"} Details
                                         </h3>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="min-w-0 space-y-1.5">
@@ -375,7 +436,7 @@ export default function AddTransactionModal({
                                                     id="account"
                                                     name="account"
                                                     label="From Account"
-                                                    options={nonCreditAccounts.map((item) => ({
+                                                    options={(isCreditPayment ? nonCreditAccounts : validTransferAccount).map((item) => ({
                                                         value: item.id,
                                                         label: item.name,
                                                     }))}
@@ -390,14 +451,14 @@ export default function AddTransactionModal({
                                                     id="account"
                                                     name="account"
                                                     label="To Account"
-                                                    options={creditAccounts.map((item) => ({
+                                                    options={(isCreditPayment ? creditAccounts : validTransferAccount).map((item) => ({
                                                         value: item.id,
                                                         label: item.name,
                                                     }))}
                                                     value={accountIdTo}
                                                     onChange={setAccountIdTo}
                                                     className={fieldClass}
-                                                    placeholder="Select credit card / credit account"
+                                                    placeholder={isCreditPayment ? "Select credit account" : isTransfer ? "Select destination account" : "Select destination account"}
                                                 />
                                             </div>
                                         </div>
