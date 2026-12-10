@@ -1,7 +1,7 @@
 export interface TransferTransactionResponseDto {
     id: number,
     sourceAccountId: number,
-    destinationAccountId: number,
+    transferAccountId: number,
     amount: number,
     description: string,
     paymentDate: string

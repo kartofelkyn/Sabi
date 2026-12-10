@@ -22,7 +22,7 @@ import type { SelectedTransactionDto } from "@/types/transactions/SelectedTransa
 
 import { getTransactions, createTransaction, updateTransaction, deleteTransaction } from "@/services/transaction.service";
 import { createCreditPayment, updateCreditPayment, deleteCreditPayment } from "@/services/creditPayment.service";
-import { createTransferTransaction, updateTransferTransaction, deleteTransferTransaction } from "@/services/transferTransaction";
+import { createTransferTransaction, updateTransferTransaction, deleteTransferTransaction } from "@/services/transferTransaction.service";
 import { getFinanceSummary } from "@/services/finance.service";
 import { getAccountsDropdown, getCategoriesDropdown } from "@/services/common/dropdown.service";
 import { Edit, Trash, Plus, ChevronRight, ChevronLeft } from "lucide-react";
@@ -361,7 +361,7 @@ export default function TransactionsPage() {
       await deleteTransaction(selectedTransaction.id);
     } else if (selectedTransaction.recordType == "CreditPayment") {
       await deleteCreditPayment(selectedTransaction.id);
-    } else if (selectedTransaction.recordType == "TransferTransaction") {
+    } else if (selectedTransaction.recordType == "Transfer") {
       await deleteTransferTransaction(selectedTransaction.id);
     } else {
       return;
@@ -575,6 +575,10 @@ export default function TransactionsPage() {
                               sourceAccountName: transaction.sourceAccountName,
                               creditAccountId: transaction.creditAccountId,
                               creditAccountName: transaction.creditAccountName,
+                              transferSourceAccountId: transaction.transferSourceAccountId,
+                              transferSourceAccountName: transaction.transferSourceAccountName,
+                              transferDestinationAccountId: transaction.transferDestinationAccountId,
+                              transferDestinationAccountName: transaction.transferDestinationAccountName,
                               categoryName: transaction.categoryName,
                               transactionType:
                                 transaction.type === "Income"
@@ -602,6 +606,10 @@ export default function TransactionsPage() {
                               sourceAccountName: transaction.sourceAccountName,
                               creditAccountId: transaction.creditAccountId,
                               creditAccountName: transaction.creditAccountName,
+                              transferSourceAccountId: transaction.transferSourceAccountId,
+                              transferSourceAccountName: transaction.transferSourceAccountName,
+                              transferDestinationAccountId: transaction.transferDestinationAccountId,
+                              transferDestinationAccountName: transaction.transferDestinationAccountName,
                               categoryName: transaction.categoryName,
                               transactionType:
                                 transaction.type === "Income"
@@ -785,6 +793,7 @@ export default function TransactionsPage() {
         onClose={() => setIsEditModalOpen(false)}
         onSubmitTransaction={handleEditTransaction}
         onSubmitCreditPayment={handleEditCreditPayment}
+        onSubmitTransferTransaction={handleEditTransferTransaction}
       />
       <DeleteTransactionModal
         selectedTransaction={selectedTransaction}

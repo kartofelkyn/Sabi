@@ -39,6 +39,7 @@ export default function DeleteTransactionModal({
     const isBusy = status === "loading" || status === "success";
 
     const isCreditPayment = selectedTransaction?.recordType == "CreditPayment";
+    const isTransfer = selectedTransaction?.recordType == "Transfer";
 
     useEffect(() => {
         if (!isOpen) return;
@@ -128,7 +129,7 @@ export default function DeleteTransactionModal({
                             </p>
 
                             <div className="mt-4 rounded-md border p-3 space-y-2 text-sm">
-                                {!isCreditPayment ? (
+                                {!isCreditPayment && !isTransfer ? (
                                     <>
                                         <div className="flex justify-between">
                                             <span className="text-muted-foreground">Account</span>
@@ -176,15 +177,38 @@ export default function DeleteTransactionModal({
                                     <>
                                         <div className="flex justify-between">
                                             <span className="text-muted-foreground">Source Account</span>
-                                            <span>{selectedTransaction?.sourceAccountName ?? "N/A"}</span>
+                                            <span>
+                                                {isCreditPayment ? 
+                                                    selectedTransaction?.sourceAccountName ?? "N/A" 
+                                                    : isTransfer ? 
+                                                        selectedTransaction?.transferSourceAccountName ?? "N/A" 
+                                                        : "N/A"
+                                                }
+                                            </span>
                                         </div>
                                         <div className="flex justify-between">
-                                            <span className="text-muted-foreground">Credit Account</span>
-                                            <span>{selectedTransaction?.creditAccountName ?? "N/A"}</span>
+                                            <span className="text-muted-foreground">
+                                                {isCreditPayment ? 
+                                                    "Credit Account" 
+                                                    : isTransfer 
+                                                        ? "Destination Account" 
+                                                        : "Account"
+                                                }
+                                            </span>
+                                            <span>
+                                                {isCreditPayment ? 
+                                                    selectedTransaction?.creditAccountName ?? "N/A"
+                                                    : isTransfer 
+                                                        ? selectedTransaction.transferDestinationAccountName ?? "N/A"
+                                                        : "N/A"
+                                                }
+                                            </span>
                                         </div>
                                         <div className="flex justify-between">
                                             <span className="text-muted-foreground">Type</span>
-                                            <span>Credit Payment</span>
+                                            <span>
+                                                {isCreditPayment ? "Credit Payment" : isTransfer ? "Transfer" : "N/A"}
+                                            </span>
                                         </div>
                                         <div className="flex justify-between">
                                             <span className="text-muted-foreground">Description</span>
