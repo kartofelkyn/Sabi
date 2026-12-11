@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 
 import { getTransaction } from "@/services/transaction.service";
 import { getCreditPayment } from "@/services/creditPayment.service";
+import { getTransferTransaction } from "@/services/transferTransaction.service";
 import type { EditTransactionDto } from "@/types/transactions/EditTransactionDto";
 import type { EditCreditPaymentDto } from "@/types/creditPayment/EditCreditPaymentDto";
+import type { EditTransferTransactionDto } from "@/types/transfer/EditTransferTransactionDto";
 import type { Status } from "@/types/common/submitStatus";
 import type { AccountsDropdown, CategoriesDropdown } from "@/types/common/dropdown";
 import { AccountType } from "@/enums/AccountType";
@@ -14,7 +16,7 @@ import { TransactionTypeEnum } from "@/enums/transaction-type";
 import FormDropdown from "../common/FormDropdown";
 import { Spinner, CheckIcon, ErrorIcon } from "../common/FormSubmitIcon";
 import { sleep } from "@/utils/sleep";
-import { X, TrendingUp, TrendingDown, CreditCard } from "lucide-react";
+import { X, TrendingUp, TrendingDown, CreditCard, FastForward } from "lucide-react";
 
 const fieldClass =
     "w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground " +
@@ -42,6 +44,7 @@ interface EditTransactionModalProps {
     onClose: () => void;
     onSubmitTransaction: (data: EditTransactionDto) => Promise<void>;
     onSubmitCreditPayment: (data: EditCreditPaymentDto) => Promise<void>;
+    onSubmitTransferTransaction: (data: EditTransferTransactionDto) => Promise<void>;
 }
 
 export default function EditTransactionModal({
@@ -52,7 +55,8 @@ export default function EditTransactionModal({
     isOpen,
     onClose,
     onSubmitTransaction,
-    onSubmitCreditPayment
+    onSubmitCreditPayment,
+    onSubmitTransferTransaction
 }: EditTransactionModalProps) {
     // Form input
     const [accountId, setAccountId] = useState<number | null>(null);
@@ -73,6 +77,11 @@ export default function EditTransactionModal({
         (account) => account.type !== AccountType.CreditAccount
     );
 
+    const validTransferAccount = accounts.filter(
+        (account) => account.type !== AccountType.CreditAccount &&
+            account.type !== AccountType.PhysicalCash
+    );
+
     const categoriesList = categories.filter(
         (category) => category.type == transactionType
     )
@@ -83,6 +92,7 @@ export default function EditTransactionModal({
 
     const isPhysicalCash = selectedAccount?.type === AccountType.PhysicalCash;
     const isCreditPayment = transactionType == TransactionTypeEnum.Credit;
+    const isTransfer = transactionType == TransactionTypeEnum.Transfer;
 
     const cashTotal = denominations.reduce((total, denomination) => {
         const quantity = Number(cashQuantities[String(denomination)] || 0);
@@ -101,7 +111,9 @@ export default function EditTransactionModal({
 
     const isValidRecordType =
         recordType === "Transaction" ||
-        recordType === "CreditPayment";
+        recordType === "CreditPayment" ||
+        recordType === "Transfer";
+
 
     useEffect(() => {
         if (!isOpen) return;
@@ -123,7 +135,8 @@ export default function EditTransactionModal({
 
         if (
             recordType !== "Transaction" &&
-            recordType !== "CreditPayment"
+            recordType !== "CreditPayment" &&
+            recordType !== "Transfer"
         ) {
             const timeoutId = setTimeout(() => {
                 setError("Failed to fetch transactions");
@@ -223,10 +236,45 @@ export default function EditTransactionModal({
             }
         };
 
-        if (recordType == "Transaction") {
-            fetchTransaction();
-        } else {
+        const fetchTransferTransaction = async () => {
+            setTransactionLoading(true);
+
+            try {
+                const response = await getTransferTransaction(transactionId);
+
+                if (isCancelled) return;
+
+                if (transactionId == null) return;
+
+                setAccountIdFrom(response.sourceAccountId);
+                setAccountIdTo(response.transferAccountId);
+                setInitialAmount(response.amount.toString());
+                setDescription(response.description);
+                setTransactionDate(response.paymentDate.split("T")[0]);
+                setTransactionType(4);
+            } catch (error) {
+                if (isCancelled) return;
+
+                setError(
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to load transaction."
+                );
+
+                setStatus("error");
+            } finally {
+                if (!isCancelled) {
+                    setTransactionLoading(false);
+                }
+            }
+        };
+
+        if (recordType == "Transfer") {
+            fetchTransferTransaction();
+        } else if (recordType == "CreditPayment") {
             fetchCreditPayment();
+        } else {
+            fetchTransaction();
         }
 
         return () => {
@@ -282,107 +330,7 @@ export default function EditTransactionModal({
 
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
-        if (!isCreditPayment) {
-            if (accountId === null) {
-                return setError("Account is required.");
-            }
-            if (categoryId === null) {
-                return setError("Category is required.");
-            }
-            if (transactionType === null) {
-                return setError("Transaction Type is required.");
-            }
-            if (!transactionDate) {
-                return setError("Transaction Date is required.")
-            }
-
-            if (isPhysicalCash) {
-                const quantities = Object.values(cashQuantities).map(Number);
-
-                if (quantities.some(quantity => !Number.isFinite(quantity))) {
-                    return setError("Invalid denomination quantity.");
-                }
-
-                if (quantities.some(quantity => !Number.isInteger(quantity))) {
-                    return setError("Denomination quantities must be whole numbers.");
-                }
-
-                if (
-                    transactionType === TransactionTypeEnum.Income &&
-                    quantities.some(quantity => quantity < 0)
-                ) {
-                    return setError("Income denomination quantities cannot be negative.");
-                }
-
-                if (
-                    transactionType === TransactionTypeEnum.Expense &&
-                    quantities.every(quantity => quantity === 0)
-                ) {
-                    return setError("Enter at least one cash denomination.");
-                }
-            }
-
-            const cashDenomation = denominations
-                .map(denomination => ({
-                    denominationValue: denomination,
-                    quantity: Number(cashQuantities[String(denomination)] || 0)
-                }))
-                .filter(item => item.quantity !== 0);
-
-
-
-            const amount = isPhysicalCash
-                ? (transactionType === TransactionTypeEnum.Income
-                    ? cashTotal
-                    : -cashTotal)
-                : (transactionType === TransactionTypeEnum.Income
-                    ? Number(initialAmount)
-                    : -Number(initialAmount));
-
-            if (
-                (!isPhysicalCash && initialAmount.trim() === "") ||
-                !Number.isFinite(amount) ||
-                amount <= 0
-            ) {
-                return setError("Enter a valid amount greater than zero.");
-            }
-
-            const transactionData: EditTransactionDto = {
-                accountId: accountId,
-                categoryId: categoryId,
-                type: transactionType,
-                amount: amount,
-                cashDenomation: isPhysicalCash ? cashDenomation : [],
-                description: description,
-                transactionDate: transactionDate
-            }
-
-            try {
-                setError(null);
-                setStatus("loading");
-
-                const [result] = await Promise.allSettled([
-                    onSubmitTransaction(transactionData),
-                    sleep(1000)
-                ])
-
-                if (result.status === "rejected") throw result.reason;
-
-                setStatus("success");
-                await sleep(1000);
-
-                resetForm();
-                handleClose();
-            } catch (error) {
-                setStatus("error");
-
-                setError(
-                    error instanceof Error
-                        ? error.message
-                        : "Failed to update transaction."
-                )
-            }
-        } else {
+        if (isCreditPayment) {
             if (accountIdFrom === null) {
                 return setError("Source account is required.");
             }
@@ -429,7 +377,156 @@ export default function EditTransactionModal({
                 setError(
                     error instanceof Error
                         ? error.message
-                        : "Failed to create transaction."
+                        : "Failed to edit transaction."
+                );
+
+                setStatus("error");
+            }
+        } else if (isTransfer) {
+            if (accountIdFrom === null) {
+                return setError("Source account is required.");
+            }
+            if (accountIdTo === null) {
+                return setError("Destination account is required.");
+            }
+            if (!transactionDate) {
+                return setError("Transaction Date is required.");
+            }
+
+            const amount = Number(initialAmount);
+
+            if (
+                !Number.isFinite(amount) ||
+                amount <= 0
+            ) {
+                return setError("Enter an amount greater than zero.");
+            }
+
+            const transferTransactionData: EditTransferTransactionDto = {
+                sourceAccountId: accountIdFrom,
+                destinationAccountId: accountIdTo,
+                amount: amount,
+                description: description,
+                paymentDate: transactionDate
+            }
+            try {
+                setError(null);
+                setStatus("loading");
+
+                const [result] = await Promise.allSettled([
+                    onSubmitTransferTransaction(transferTransactionData),
+                    sleep(1000)
+                ])
+
+                if (result.status === "rejected") throw result.reason;
+
+                setStatus("success");
+                await sleep(1000);
+
+                resetForm();
+                handleClose();
+            } catch (error) {
+                setError(
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to edit transaction."
+                );
+
+                setStatus("error");
+            }
+        } else {
+            if (accountId === null) {
+                return setError("Account is required.");
+            }
+            if (categoryId === null) {
+                return setError("Category is required.");
+            }
+            if (transactionType === null) {
+                return setError("Transaction Type is required.");
+            }
+            if (!transactionDate) {
+                return setError("Transaction Date is required.");
+            }
+
+            const amount = isPhysicalCash
+                ? (transactionType === TransactionTypeEnum.Income
+                    ? cashTotal
+                    : -cashTotal)
+                : (transactionType === TransactionTypeEnum.Income
+                    ? Number(initialAmount)
+                    : -Number(initialAmount));
+
+            if (
+                !Number.isFinite(amount) ||
+                amount <= 0
+            ) {
+                return setError(`Enter an amount greater than zero.`);
+            }
+
+            if (isPhysicalCash) {
+                const quantities = Object.values(cashQuantities).map(Number);
+
+                if (quantities.some(quantity => !Number.isFinite(quantity))) {
+                    return setError("Invalid denomination quantity.");
+                }
+
+                if (quantities.some(quantity => !Number.isInteger(quantity))) {
+                    return setError("Denomination quantities must be whole numbers.");
+                }
+
+                if (
+                    transactionType === TransactionTypeEnum.Income &&
+                    quantities.some(quantity => quantity < 0)
+                ) {
+                    return setError("Income denomination quantities cannot be negative.");
+                }
+
+                if (
+                    transactionType === TransactionTypeEnum.Expense &&
+                    quantities.every(quantity => quantity === 0)
+                ) {
+                    return setError("Enter at least one cash denomination.");
+                }
+            }
+
+            const cashDenomation = denominations
+                .map((denomination) => ({
+                    denominationValue: denomination,
+                    quantity: Number(cashQuantities[String(denomination)] || 0)
+                }))
+                .filter((item) => item.quantity !== 0);
+
+            const transactionData: EditTransactionDto = {
+                accountId: accountId,
+                categoryId: categoryId,
+                type: transactionType,
+                amount: amount,
+                description: description,
+                transactionDate: transactionDate,
+                cashDenomation: isPhysicalCash ? cashDenomation : []
+            }
+
+            try {
+                setError(null);
+                setStatus("loading");
+
+                const [result] = await Promise.allSettled([
+                    onSubmitTransaction(transactionData),
+                    sleep(1000)
+                ])
+
+                if (result.status === "rejected") throw result.reason;
+
+                setStatus("success");
+                await sleep(1000);
+
+                resetForm();
+                handleClose();
+            } catch (error) {
+                setError(
+                    error instanceof Error
+                        ? error.message
+                        : "Failed to edit transaction."
                 );
 
                 setStatus("error");
@@ -476,28 +573,35 @@ export default function EditTransactionModal({
                                 </button>
                             </div>
                             <div className="py-2">
-                                <div className="grid grid-cols-3 gap-2">
+                                <div className="grid grid-cols-4 gap-2">
                                     {[
                                         { id: 1, name: "Income", icon: TrendingUp },
                                         { id: 2, name: "Expense", icon: TrendingDown },
                                         { id: 3, name: "Credit", icon: CreditCard },
+                                        { id: 4, name: "Transfer", icon: FastForward }
                                     ].map((item) => {
                                         const Icon = item.icon;
                                         const isSelected = transactionType === item.id;
+                                        const isDisabled =
+                                            (recordType === "CreditPayment" && item.id !== 3) ||
+                                            (recordType === "Transfer" && item.id !== 4) ||
+                                            (recordType == "Transaction" && item.id === 3) ||
+                                            (recordType === "Transaction" && item.id === 4);
 
                                         return (
                                             <button
                                                 key={item.id}
                                                 type="button"
                                                 onClick={() => handleTransactionTypeChange(item.id)}
-                                                disabled={
-                                                    (recordType == "CreditPayment" && item.id != 3) ||
-                                                    (recordType == "Transaction" && item.id == 3)
-                                                }
+                                                disabled={isDisabled}
                                                 className={`
                                                     flex items-center justify-center gap-2
                                                     rounded-md border px-3 py-2
                                                     text-sm font-medium transition-colors
+                                                    ${isDisabled
+                                                        ? "cursor-not-allowed opacity-50"
+                                                        : "cursor-pointer"
+                                                    }
                                                     ${isSelected
                                                         ? "border-primary bg-primary/10 text-primary"
                                                         : "border-border text-muted-foreground hover:bg-card-hover"
@@ -513,11 +617,11 @@ export default function EditTransactionModal({
                             </div>
                         </div>
                         <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-                            {isCreditPayment ? (
+                            {isCreditPayment || isTransfer ? (
                                 <div className="flex flex-col gap-2">
                                     <div className="space-y-4">
                                         <h3 className="text-sm font-semibold">
-                                            Credit Payment Details
+                                            {isCreditPayment ? "Credit Payment" : "Transfer"} Details
                                         </h3>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="min-w-0 space-y-1.5">
@@ -525,7 +629,7 @@ export default function EditTransactionModal({
                                                     id="account"
                                                     name="account"
                                                     label="From Account"
-                                                    options={nonCreditAccounts.map((item) => ({
+                                                    options={(isCreditPayment ? nonCreditAccounts : validTransferAccount).map((item) => ({
                                                         value: item.id,
                                                         label: item.name,
                                                     }))}
@@ -540,14 +644,14 @@ export default function EditTransactionModal({
                                                     id="account"
                                                     name="account"
                                                     label="To Account"
-                                                    options={creditAccounts.map((item) => ({
+                                                    options={(isCreditPayment ? creditAccounts : validTransferAccount).map((item) => ({
                                                         value: item.id,
                                                         label: item.name,
                                                     }))}
                                                     value={accountIdTo}
                                                     onChange={setAccountIdTo}
                                                     className={fieldClass}
-                                                    placeholder="Select credit card / credit account"
+                                                    placeholder={isCreditPayment ? "Select credit account" : isTransfer ? "Select destination account" : "Select destination account"}
                                                 />
                                             </div>
                                         </div>

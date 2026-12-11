@@ -7,6 +7,10 @@ export interface SelectedTransactionDto {
     sourceAccountName: string;
     creditAccountId: number;
     creditAccountName: string;
+    transferSourceAccountId: number;
+    transferSourceAccountName: string;
+    transferDestinationAccountId: number;
+    transferDestinationAccountName: string;
     categoryName: string;
     transactionType: string;
     amount: number;
