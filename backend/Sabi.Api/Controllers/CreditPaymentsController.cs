@@ -138,11 +138,17 @@ public class CreditPaymentsController : ControllerBase
             );
 
         var sourceTotalIncome = await sourceTransactions
-            .Where(t => t.Type == TransactionType.Income)
+            .Where(t => 
+                t.Type == TransactionType.Income &&
+                !t.IsDeleted
+            )
             .SumAsync(t => t.Amount);
 
         var sourceTotalExpense = await sourceTransactions
-            .Where(t => t.Type == TransactionType.Expense)
+            .Where(t => 
+                t.Type == TransactionType.Expense &&
+                !t.IsDeleted
+            )
             .SumAsync(t => t.Amount);
 
         var sourceTotalCreditPayments = await _context.CreditPayments
@@ -286,11 +292,17 @@ public class CreditPaymentsController : ControllerBase
             );
 
         var sourceTotalIncome = await sourceTransactions
-            .Where(t => t.Type == TransactionType.Income)
+            .Where(t => 
+                t.Type == TransactionType.Income &&
+                !t.IsDeleted
+            )
             .SumAsync(t => t.Amount);
 
         var sourceTotalExpense = await sourceTransactions
-            .Where(t => t.Type == TransactionType.Expense)
+            .Where(t => 
+                t.Type == TransactionType.Expense &&
+                !t.IsDeleted
+            )
             .SumAsync(t => t.Amount);
 
         var sourceTotalCreditPayments = await _context.CreditPayments

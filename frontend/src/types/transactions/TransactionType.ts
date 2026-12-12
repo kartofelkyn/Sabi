@@ -13,6 +13,12 @@ export interface TransactionHistory {
     creditAccountId: number;
     creditAccountName: string;
     isCreditAccountDeleted: boolean;
+    transferSourceAccountId: number;
+    transferSourceAccountName: string;
+    isTransferSourceAccountDeleted: boolean;
+    transferDestinationAccountId: number;
+    transferDestinationAccountName: string;
+    isTransferDestinationAccountDeleted: boolean;
     categoryId: number;
     categoryName: string;
     type: TransactionTypeName;

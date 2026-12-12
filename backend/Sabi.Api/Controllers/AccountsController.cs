@@ -182,6 +182,15 @@ public class AccountsController : ControllerBase
         decimal totalCreditPaymentsReceived = await _context.CreditPayments
             .Where(c => !c.IsDeleted && c.CreditAccountId == id)
             .SumAsync(c => c.Amount);
+
+        decimal totalTransferTransactions = await _context.TransferTransactions
+            .Where(t => !t.IsDeleted && t.SourceAccountId == id)
+            .SumAsync(t => t.Amount);
+
+        decimal totalTransferTransactionsReceived = await _context.TransferTransactions
+            .Where(t => !t.IsDeleted && t.DestinationAccountId == id)
+            .SumAsync(t => t.Amount);
+
         decimal currentBalance;
 
         if (account.Type == AccountType.Credit)
@@ -196,7 +205,10 @@ public class AccountsController : ControllerBase
             currentBalance = account.InitialBalance
                 + totalIncome
                 - totalExpenses
-                - totalCreditPayments;
+                - totalCreditPayments
+                + totalTransferTransactionsReceived
+                - totalTransferTransactions
+                ;
         }
 
         var response = new AccountBalanceDto
@@ -310,9 +322,17 @@ public class AccountsController : ControllerBase
             .Where(c => c.CreditAccountId == account.Id)
             .Sum(c => c.Amount);
 
+        var totalTransferTransactions = _context.TransferTransactions
+            .Where(t => !t.IsDeleted && t.SourceAccountId == account.Id)
+            .Sum(t => t.Amount);
+
+        var totalTransferTransactionsReceived = _context.TransferTransactions
+            .Where(t => !t.IsDeleted && t.DestinationAccountId == account.Id)
+            .Sum(t => t.Amount);
+
         var balance = account.Type == AccountType.Credit
             ? initialBalance + expense - income - totalCreditPaymentsReceived
-            : initialBalance + income - expense - totalCreditPayments;
+            : initialBalance + income - expense - totalCreditPayments + totalTransferTransactionsReceived - totalTransferTransactions;
 
         var response = new AccountSummaryDto
         {

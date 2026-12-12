@@ -17,6 +17,8 @@ namespace Sabi.Api.Data
         public DbSet<CashDenomination> CashDenominations => Set<CashDenomination>();
         public DbSet<TransactionCashDenomination> TransactionCashDenominations => Set<TransactionCashDenomination>();
         public DbSet<CreditPayment> CreditPayments => Set<CreditPayment>();
+        public DbSet<TransferTransaction> TransferTransactions => Set<TransferTransaction>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<Account>(entity =>
@@ -121,6 +123,25 @@ namespace Sabi.Api.Data
                 entity.HasOne(p => p.CreditAccount)
                     .WithMany()
                     .HasForeignKey(p => p.CreditAccountId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<TransferTransaction>(entity =>
+            {
+                entity.Property(p => p.Amount)
+                    .HasPrecision(18, 2);
+
+                entity.Property(p => p.Description)
+                    .HasMaxLength(500);
+
+                entity.HasOne(p => p.SourceAccount)
+                    .WithMany()
+                    .HasForeignKey(p => p.SourceAccountId)
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(p => p.DestinationAccount)
+                    .WithMany()
+                    .HasForeignKey(p => p.DestinationAccountId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
         }

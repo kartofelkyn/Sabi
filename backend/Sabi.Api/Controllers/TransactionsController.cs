@@ -95,19 +95,27 @@ public class TransactionsController : ControllerBase
             );
         }
 
+        // Transfer Transactions
+
+        var transferTransactionsQuery = _context.TransferTransactions
+            .Where(tt => !tt.IsDeleted);
+        
         if (categoryId.HasValue)
         {
             creditPaymentsQuery = creditPaymentsQuery.Where(cp => false);
+            transferTransactionsQuery = transferTransactionsQuery.Where(tt => false);
         }
         if (startDate.HasValue)
         {
             var start = startDate.Value.Date;
             creditPaymentsQuery = creditPaymentsQuery.Where(cp => cp.PaymentDate >= start);
+            transferTransactionsQuery = transferTransactionsQuery.Where(tt => tt.PaymentDate >= start);
         }
         if (endDate.HasValue)
         {
             var exclusiveEnd = endDate.Value.Date.AddDays(1);
             creditPaymentsQuery = creditPaymentsQuery.Where(cp => cp.PaymentDate <= exclusiveEnd);
+            transferTransactionsQuery = transferTransactionsQuery.Where(tt => tt.PaymentDate < exclusiveEnd);
         }
 
         if (type.HasValue)
@@ -115,18 +123,26 @@ public class TransactionsController : ControllerBase
             if (type.Value == TransactionType.Credit)
             {
                 transactionsQuery = transactionsQuery.Where(t => false);
+                transferTransactionsQuery = transferTransactionsQuery.Where(tt => false);
+            }
+            else if (type.Value == TransactionType.Transfer)
+            {
+                transactionsQuery = transactionsQuery.Where(t => false);
+                creditPaymentsQuery = creditPaymentsQuery.Where(cp => false);
             }
             else
             {
                 transactionsQuery = transactionsQuery.Where(t => t.Type == type.Value);
                 creditPaymentsQuery = creditPaymentsQuery.Where(cp => false);
+                transferTransactionsQuery = transferTransactionsQuery.Where(tt => false);
             }
         }
 
         var transactionCount = await transactionsQuery.CountAsync();
         var creditPaymentCount = await creditPaymentsQuery.CountAsync();
+        var transferTransactionCount = await transferTransactionsQuery.CountAsync();
 
-        var totalCount = transactionCount + creditPaymentCount;
+        var totalCount = transactionCount + creditPaymentCount + transferTransactionCount;
 
         var totalPages = (int)Math.Ceiling(
             (double)totalCount / pageSize
@@ -179,8 +195,32 @@ public class TransactionsController : ControllerBase
             })
             .ToListAsync();
 
+        var transferTransactions = await transferTransactionsQuery
+            .OrderByDescending(tt => tt.PaymentDate)
+            .ThenByDescending(tt => tt.Id)
+            .Take(recordsToFetch)
+            .Select(tt => new TransactionHistoryResponseDto
+            {
+                Id = tt.Id,
+                RecordType = "Transfer",
+                Type = "Transfer",
+                Amount = tt.Amount,
+                Description = tt.Description,
+                TransactionDate = tt.PaymentDate,
+
+                TransferSourceAccountId = tt.SourceAccountId,
+                TransferSourceAccountName = tt.SourceAccount.Name,
+                IsTransferSourceAccountDeleted = tt.SourceAccount.IsDeleted,
+
+                TransferDestinationAccountId = tt.DestinationAccountId,
+                TransferDestinationAccountName = tt.DestinationAccount.Name,
+                IsTransferDestinationAccountDeleted = tt.DestinationAccount.IsDeleted
+            })
+            .ToListAsync();
+
         var combinedRecords = transactions
             .Concat(creditPayments)
+            .Concat(transferTransactions)
             .OrderByDescending(t => t.TransactionDate)
             .ThenByDescending(t => t.Id)
             .Skip((page - 1) * pageSize)
