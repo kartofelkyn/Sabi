@@ -117,8 +117,9 @@ public class FinanceService
                 CategoryId = g.Key,
                 CategoryName = g.Select(t => t.Category.Name).FirstOrDefault() ?? string.Empty,
                 TotalAmount = g.Sum(t => t.Amount)
-            });
-
+            })
+            .OrderByDescending(g => g.TotalAmount);
+            
         var results = await groupedQuery.ToListAsync();
 
         return results;
