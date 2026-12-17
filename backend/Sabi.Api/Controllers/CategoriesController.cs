@@ -127,7 +127,7 @@ public class CategoriesController : ControllerBase
         // Create a new category
         var category = new Category
         {
-            Name = normalizedName,
+            Name = request.Name.Trim(),
             Type = request.Type,
             Description = request.Description?.Trim() ?? string.Empty,
             Icon = request.Icon?.Trim() ?? string.Empty,
