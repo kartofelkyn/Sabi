@@ -452,9 +452,7 @@ export default function EditTransactionModal({
                 ? (transactionType === TransactionTypeEnum.Income
                     ? cashTotal
                     : -cashTotal)
-                : (transactionType === TransactionTypeEnum.Income
-                    ? Number(initialAmount)
-                    : -Number(initialAmount));
+                : Number(initialAmount);
 
             if (
                 !Number.isFinite(amount) ||
@@ -781,7 +779,7 @@ export default function EditTransactionModal({
                                                         value={
                                                             isPhysicalCash
                                                                 ? (transactionType === TransactionTypeEnum.Expense
-                                                                    ? (cashTotal * -1).toFixed(2)
+                                                                    ? (cashTotal).toFixed(2)
                                                                     : cashTotal.toFixed(2))
                                                                 : transactionType === TransactionTypeEnum.Expense
                                                                     ? initialAmount
