@@ -588,7 +588,7 @@ export default function AddTransactionModal({
                                                         value={
                                                             isPhysicalCash
                                                                 ? (transactionType === TransactionTypeEnum.Expense
-                                                                    ? (cashTotal * -1).toFixed(2)
+                                                                    ? (cashTotal).toFixed(2)
                                                                     : cashTotal.toFixed(2))
                                                                 : transactionType === TransactionTypeEnum.Expense
                                                                     ? initialAmount
