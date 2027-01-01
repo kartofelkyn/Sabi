@@ -93,6 +93,104 @@ public class TransferTransactionController : ControllerBase
             return BadRequest("Destination account cannot be a credit account.");
         }
 
+        bool isSourcePhysicalCash = sourceAccount.Type == AccountType.PhysicalCash;
+        bool isDestinationPhysicalCash = destinationAccount.Type == AccountType.PhysicalCash;
+
+        var sourceCashDenomination = request.SourceCashDenomination ?? new List<TransactionCashDenominationDto>();
+        var destinationCashDenomination = request.DestinationCashDenomination ?? new List<TransactionCashDenominationDto>();
+        
+        // Source Physical Cash Denomination Validation
+        if (isSourcePhysicalCash)
+        {
+            if (request.SourceCashDenomination == null || !request.SourceCashDenomination.Any())
+            {
+                return BadRequest("Source cash denomination is required for physical cash accounts.");
+            }
+
+            if (sourceCashDenomination.All(item => item.Quantity == 0))
+            {
+                return BadRequest("At least one denomination must have a non-zero quantity.");
+            }
+
+            if (sourceCashDenomination.Any(item => !Denominations.Contains(item.DenominationValue)))
+            {
+                return BadRequest("Invalid cash denomination.");
+            }
+
+            if (sourceCashDenomination.GroupBy(item => item.DenominationValue).Any(group => group.Count() > 1))
+            {
+                return BadRequest("Duplicate denominations are not allowed.");
+            }
+
+            decimal total = sourceCashDenomination.Sum(
+                item => item.DenominationValue * item.Quantity
+            );
+
+            decimal expectedTotal = -request.Amount;
+
+            if (total != expectedTotal)
+            {
+                return BadRequest("Total amount does not match the total of the cash denominations.");
+            }
+        }
+        else if (request.SourceCashDenomination != null && request.SourceCashDenomination.Any())
+        {
+            return BadRequest("Cash denominations can only be provided for Physical Cash accounts.");
+        }
+
+        // Destination Physical Cash Denomination Validation
+        if (isDestinationPhysicalCash)
+        {
+            if (request.DestinationCashDenomination == null || !request.DestinationCashDenomination.Any())
+            {
+                return BadRequest("Destination cash denomination is required for physical cash accounts.");
+            }
+
+            if (destinationCashDenomination.Any(item => item.Quantity < 0))
+                {
+                    return BadRequest("Cash denomination quantities cannot be negative.");
+                }
+
+            if (destinationCashDenomination.Any(item => !Denominations.Contains(item.DenominationValue)))
+            {
+                return BadRequest("Invalid cash denomination.");
+            }
+
+            if (destinationCashDenomination.GroupBy(item => item.DenominationValue).Any(group => group.Count() > 1))
+            {
+                return BadRequest("Duplicate denominations are not allowed.");
+            }
+
+            decimal total = destinationCashDenomination.Sum(
+                item => item.DenominationValue * item.Quantity
+            );
+
+            decimal expectedTotal = request.Amount;
+
+            if (total != expectedTotal)
+            {
+                return BadRequest("Total amount does not match the total of the cash denominations.");
+            }
+        }
+        else if (request.DestinationCashDenomination != null && request.DestinationCashDenomination.Any())
+        {
+            return BadRequest("Cash denominations can only be provided for Physical Cash accounts.");
+        }
+
+        // Start transaction for rollback
+
+        await using var dbTransaction = await _context.Database.BeginTransactionAsync();
+
+        try
+        {
+            
+        }
+        catch
+        {
+            await dbTransaction.RollbackAsync();
+            throw;
+        }
+
         // Calculate the source account balance
         var sourceTransaction = _context.Transactions
             .Where(t => 
@@ -460,4 +558,10 @@ public class TransferTransactionController : ControllerBase
             CreatedAt = transferTransaction.CreatedAt
         };
     }
+
+     private static readonly decimal[] Denominations =
+    {
+        1000m, 500m, 200m, 100m, 50m, 20m,
+        10m, 5m, 1m, 0.25m
+    };
 }

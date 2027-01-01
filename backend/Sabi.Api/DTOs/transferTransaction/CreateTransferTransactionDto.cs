@@ -16,4 +16,8 @@ public class CreateTransferTransactionDto
     public string Description { get; set; } = string.Empty;
 
     public DateTime PaymentDate { get; set; }
+
+    public List<TransactionCashDenominationDto> SourceCashDenomination { get; set; } = new();
+    public List<TransactionCashDenominationDto> DestinationCashDenomination { get; set; } = new();
+
 }
